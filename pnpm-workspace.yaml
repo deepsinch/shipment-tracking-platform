@@ -4,3 +4,8 @@ ignoredBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security overrides. Each pins an exact patched version inside the range every
+# parent already declares (^7.x for cross-spawn); see decision 79 in docs/architecture.md.
+overrides:
+  cross-spawn@7: 7.1.2
