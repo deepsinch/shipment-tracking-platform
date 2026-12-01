@@ -5,6 +5,11 @@ learn something a newcomer would trip over. Design rationale lives in `docs/arch
 
 ## Current status
 
+**Security upgrade (branch `chore-next-security-upgrade`):** `next` and `eslint-config-next` are
+16.4.6 (fixes the seven Next.js advisories); `cross-spawn@7` is overridden to 7.1.2. All done checks
+pass. `pnpm audit --prod` went from 11 findings (9 moderate, 1 high, 1 critical) to 3 (2 moderate,
+1 high); all deps from 13 to 5 (see "Known issues" for what remains).
+
 **Phase 1 (core) is complete on branch `phase-1-core`** (checkpoint 6 reached). format:check,
 lint, typecheck, test (74 unit + 97 integration), build and test:e2e (3 specs) pass.
 
@@ -1085,6 +1090,17 @@ changes; it is the only check against the live model.
 Re-run after the prompt fix (2026-11-03): **112/112 fields (100%)**.
 
 ## Known issues / TODOs
+
+- **Unfixed audit findings (checked 2026-12-01, none reachable in the running app):**
+  - `zod` 4.1.11 (high, memory exhaustion on oversized input) via `@vercel/blob > @vercel/oidc >
+@vercel/cli-config`, which pins it exactly; no newer `@vercel/oidc` or `@vercel/blob` fixes it,
+    and an override would leave the parent's range. It only parses the Vercel CLI config file, never
+    user input. The project's own zod is 4.6.7. Revisit when `@vercel/cli-config` updates.
+  - `esbuild` 0.18.20 (moderate, dev-server request exposure) via `drizzle-kit > @esbuild-kit/*`
+    (`~0.18.20`). Dev tooling only (migrations); no esbuild dev server runs.
+  - `minimatch` 10.2.6 (moderate, DoS) via `typescript-eslint` and `shadcn > ts-morph`. Fix is
+    major 11, which parents do not declare. Dev tooling only.
+  - `glob` 13.0.6 (2 moderate) via `lighthouse > @sentry/node`. Fix is major 14; dev tooling only.
 
 - **The CSP allows inline scripts** (decision 40). An injected inline `<script>` would run; the
   defences are React's escaping and the `react/no-danger` lint rule. If Next ever supports nonces
