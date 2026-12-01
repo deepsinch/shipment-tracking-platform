@@ -20,6 +20,7 @@ const changed = (organizationId = randomUUID()): RealtimeMessage => ({
   assignedDriverId: null,
   previousDriverId: null,
   reason: "status",
+  version: 2,
 });
 
 /** Records every signal a subscriber receives and waits for specific ones. */

@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { RealtimeClientEvent } from "@/lib/realtime-events";
+import {
+  isAlreadyShown,
+  type RealtimeClientEvent,
+  type RenderedShipment,
+} from "@/lib/realtime-events";
 import { createRefreshScheduler, type RefreshScheduler } from "@/lib/refresh-scheduler";
 import { hasUnsavedInput, UNSAVED_GUARD_ATTRIBUTE } from "@/lib/unsaved-input";
 
@@ -20,6 +24,9 @@ const DEBOUNCE_MS = 300;
  *
  * - With `shipmentId`, only changes to that shipment count (a detail page); without it, any
  *   change the user may see (a list; the server already filtered the stream).
+ * - A page that shows one shipment passes the `version` it rendered. A change at or below it is
+ *   already on screen and is ignored entirely, whoever made it and whenever it arrives (the
+ *   user's own echo included); only a higher version is news. See `isAlreadyShown`.
  * - Positions never refresh a page: they come every few seconds per shipment and are applied
  *   in place by the components that show them (`useLivePosition`).
  * - Bursts are collected into one refresh, and a refresh waits while a guarded form has unsaved
@@ -32,20 +39,31 @@ const DEBOUNCE_MS = 300;
  */
 export function LiveRefresh({
   shipmentId,
+  version,
   alsoOn,
 }: {
   shipmentId?: string;
+  /** The shipment's version as this page rendered it (with `shipmentId`). */
+  version?: number;
   alsoOn?: (event: RealtimeClientEvent) => boolean;
 }) {
   const router = useRouter();
   const [deferred, setDeferred] = useState(false);
   const schedulerRef = useRef<RefreshScheduler | null>(null);
   const wasHidden = useRef(false);
+  // What the page shows right now. Updated after each render, read at every decision: a
+  // revalidated page re-renders this component with the new version without remounting it.
+  const renderedRef = useRef<RenderedShipment | undefined>(undefined);
+  useEffect(() => {
+    renderedRef.current =
+      shipmentId !== undefined && version !== undefined ? { shipmentId, version } : undefined;
+  }, [shipmentId, version]);
 
   useEffect(() => {
     const scheduler = createRefreshScheduler({
       refresh: () => router.refresh(),
       isBlocked: () => hasUnsavedInput(document),
+      renderedVersion: () => renderedRef.current?.version,
       onDeferredChange: setDeferred,
       debounceMs: DEBOUNCE_MS,
     });
@@ -101,7 +119,11 @@ export function LiveRefresh({
     const relevant =
       (event.kind === "shipment_changed" && (!shipmentId || event.shipmentId === shipmentId)) ||
       alsoOn?.(event) === true;
-    if (relevant) schedulerRef.current?.request();
+    if (!relevant || isAlreadyShown(event, renderedRef.current)) return;
+    schedulerRef.current?.request(
+      "change",
+      event.kind === "shipment_changed" ? event.version : undefined,
+    );
   });
 
   return (

@@ -319,7 +319,7 @@ As implemented (checkpoint 3):
 
 - **Messages** (`src/server/realtime/messages.ts`) are a Zod discriminated union:
   `shipment_changed` (organization, shipment, `assignedDriverId`, `previousDriverId`, reason
-  `created | status | assignment`) and `position` (organization, shipment, driver, lat/lng, device
+  `created | status | assignment`, and the shipment's `version` after the change) and `position` (organization, shipment, driver, lat/lng, device
   time). About 250 bytes. They are validated before `pg_notify` (an invalid message throws and
   fails the write: a programming error) and again on receipt, where anything malformed is
   dropped with a log line; anyone with database access can `NOTIFY` the channel.
@@ -344,7 +344,7 @@ As implemented (checkpoint 3):
   `request.headers` (`getAuthContextFromHeaders`, shared with `getAuthContext`), so tests invoke
   the handler with a constructed `Request`. Each message passes the pure `isVisibleTo(viewer,
 message)` (organization; for drivers, assigned or previous driver) and is projected by
-  `toClientEvent` to `{ kind, shipmentId, reason }` or `{ kind, shipmentId, lat, lng, recordedAt }`,
+  `toClientEvent` to `{ kind, shipmentId, reason, version }` or `{ kind, shipmentId, lat, lng, recordedAt }`,
   so no organization or user ids reach the browser. It sends `retry: 3000`, a comment heartbeat
   every 25 s, closes itself after `REALTIME_STREAM_SECONDS` (default 270, clamped to 5-290) under
   `maxDuration = 300`, drops a client with more than 500 queued events, and unsubscribes on every
@@ -360,6 +360,18 @@ message)` (organization; for drivers, assigned or previous driver) and is projec
   stream still refreshes. Positions never refresh a page; `useLivePosition` applies them in place
   (the staff detail page's "Last seen" line now, the map in checkpoint 4). A page hidden by Next's
   Activity does not listen, so it refreshes when shown again.
+- **Version-anchored invalidation.** A change carries the shipment's `version` after it, and a
+  page showing one shipment (the two detail pages) tells `LiveRefresh` the version it rendered. A
+  `shipment_changed` at or below that version (`isAlreadyShown`) is already on screen and is
+  ignored entirely: no refresh, no notice, whoever caused it and however late it arrives. This
+  covers the user's own echo, which a time window cannot (the revalidated page and the echo race,
+  and a slow echo arrives after any grace period), and duplicated or reordered deliveries. Only a
+  higher version is news. Versions are compared again when a queued change falls due, because the
+  page may have moved on meanwhile. Positions do not touch the version and are unaffected.
+- **Own-write window (fallback).** Between the user's own commit and the revalidated render the
+  rendered version is still the old one, so the echo looks like news. For that moment, and for
+  list pages (no single version), a guarded form's submit opens a window (in flight, plus a 3 s
+  grace) in which requests are queued instead of raising the notice.
 - **Unsaved input.** The status and assignment forms are keyed by `version`, so a refresh that
   brings a new version remounts them and wipes what the user typed. They carry
   `data-unsaved-guard`; while any guarded field differs from its rendered default, a refresh is
@@ -992,3 +1004,4 @@ LOCKED` and a lease, send with no transaction open, attempts-guarded outcome wri
 | 75  | Email, reference and postal codes must appear in the email text                                                                               | The cheapest check that catches a made-up address or number, which cannot be paraphrased. It does not catch values the email itself supplies (known limit)                                                                                                                                                                                                                                  | Trusting the model; asking a second model to check                                                                                                                                                                                                                                                    |
 | 76  | Caps per organization (50/day) and for the whole demo (200/day) on the Postgres counters, counted before the call                             | The bill follows attempts; one mechanism already exists (decision 11); the Anthropic console's spending limit is the backstop                                                                                                                                                                                                                                                               | A per-user cap; counting only successes; a separate usage table                                                                                                                                                                                                                                       |
 | 77  | Evaluation is fixtures with recorded answers in CI and a manual live script                                                                   | CI stays free and deterministic; the live script answers "is the model still good at this" when someone changes the prompt or model                                                                                                                                                                                                                                                         | Live calls in CI; no evaluation                                                                                                                                                                                                                                                                       |
+| 78  | Realtime `shipment_changed` carries the post-change `version`; pages ignore changes at or below the version they rendered                     | A time window cannot recognise the user's own echo when it arrives late; a version comparison can, whoever made the change and whenever the event arrives, and it also absorbs duplicate or reordered deliveries                                                                                                                                                                            | A longer grace period (only moves the gap); tagging events with the originating client (needs an id on the wire and does not cover other tabs of the same user); refreshing and comparing the result (a wasted refresh, and the form is wiped while typing)                                           |

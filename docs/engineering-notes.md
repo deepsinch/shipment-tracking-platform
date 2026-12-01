@@ -495,3 +495,24 @@ pass.
 
 **Lesson.** A flaky test is a bug report with bad reproduction steps. Reproduce it under repetition,
 instrument the timing, and fix whichever side has the race: here it was the product.
+
+## Recognising your own changes by version, not by time
+
+**Problem.** After fixing the flaky test, one gap remained: the "updated while you were editing"
+notice recognised the user's own changes with a time window. An echo of their own change arriving
+after the window, while they typed in the refreshed form, still raised the notice.
+
+**Approach.** Every change message carries the shipment's version after the change, and a page knows
+the version it rendered. A change at or below that version is already on screen, so it is ignored,
+whoever made it and however late it arrives. That also drops duplicate and reordered deliveries.
+The time window stays only as a fallback for the moment before the page re-renders, and for list
+pages. An end-to-end test holds the user's own echo back past the old window and fails without the
+version rule.
+
+**Rollout detail.** Publishers must send the version, but listeners accept messages without it:
+during a deploy the previous release keeps publishing for a while, and dropping its messages would
+silently stop live updates. Messages follow the same "works alongside the previous release" rule as
+database migrations.
+
+**Options considered.** A longer window only moves the gap; tagging messages with the sending tab
+misses the user's other tabs; refreshing to compare wastes a refresh and wipes the form being typed.

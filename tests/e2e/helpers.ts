@@ -49,6 +49,64 @@ export async function withoutLiveUpdates(page: Page): Promise<void> {
   await page.route("**/api/realtime", (route) => route.abort());
 }
 
+/**
+ * Lets a test hold back `shipment_changed` events on their way to the page's realtime listener and
+ * deliver them later, to stage a late arrival deterministically (no sleeping on a race). The
+ * stream itself is untouched; only delivery to the app's `onmessage` handler is delayed. Call it
+ * before the page navigates, then `hold()`, make the change, and `release()` when ready.
+ */
+export async function controlRealtimeDelivery(page: Page) {
+  // A plain-JS string, not a function: Playwright serializes functions after transpiling them,
+  // and helpers the transpiler adds (for private fields, say) do not exist in the page.
+  await page.addInitScript(`(() => {
+    const control = { holding: false, held: [] };
+    window.__realtimeControl = control;
+    const Native = window.EventSource;
+    class ControlledEventSource extends Native {
+      constructor(url, init) {
+        super(url, init);
+        let handler = null;
+        Object.defineProperty(this, "onmessage", {
+          get: () => handler,
+          set: (next) => { handler = next; },
+        });
+        this.addEventListener("message", (message) => {
+          const deliver = () => handler && handler.call(this, message);
+          if (control.holding && String(message.data).includes('"shipment_changed"')) {
+            control.held.push(deliver);
+          } else {
+            deliver();
+          }
+        });
+      }
+    }
+    window.EventSource = ControlledEventSource;
+  })();`);
+
+  type Control = { holding: boolean; held: Array<() => void> };
+  // Each callback reads the control itself: it runs in the page, where nothing here exists.
+  return {
+    hold: () =>
+      page.evaluate(() => {
+        (window as unknown as { __realtimeControl: Control }).__realtimeControl.holding = true;
+      }),
+    /** Number of events currently held back. */
+    heldCount: () =>
+      page.evaluate(
+        () => (window as unknown as { __realtimeControl: Control }).__realtimeControl.held.length,
+      ),
+    /** Delivers everything held, in order, and returns how many events that was. */
+    release: () =>
+      page.evaluate(() => {
+        const c = (window as unknown as { __realtimeControl: Control }).__realtimeControl;
+        c.holding = false;
+        const events = c.held.splice(0);
+        for (const deliver of events) deliver();
+        return events.length;
+      }),
+  };
+}
+
 /** Waits until the page's realtime connection is established (the header's Live indicator). */
 export async function expectLive(page: Page): Promise<void> {
   await expect(page.getByTestId("live-indicator")).toHaveAttribute("data-status", "live");

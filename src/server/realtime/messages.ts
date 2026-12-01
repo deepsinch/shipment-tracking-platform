@@ -31,6 +31,11 @@ const shipmentChangedSchema = z.object({
    */
   previousDriverId: opaqueId.nullable(),
   reason: z.enum(SHIPMENT_CHANGE_REASONS),
+  /**
+   * The shipment's `version` after this change. A counter, so a page that rendered version N
+   * knows every change up to N is already on screen (see `isAlreadyShown`).
+   */
+  version: z.number().int().min(1),
 });
 
 const positionSchema = z.object({
@@ -50,7 +55,21 @@ export const realtimeMessageSchema = z.discriminatedUnion("kind", [
   positionSchema,
 ]);
 
+/**
+ * What a listener accepts: the same messages, but `version` may be missing. During a deploy the
+ * previous release keeps publishing for a while without it (migrations and messages must work
+ * alongside the previous release, see CLAUDE.md); such a change is treated as not yet shown.
+ * Publishing still requires it (`realtimeMessageSchema`).
+ */
+const receivedMessageSchema = z.discriminatedUnion("kind", [
+  shipmentChangedSchema.extend({ version: z.number().int().min(1).optional() }),
+  positionSchema,
+]);
+
+/** A message as published: every field required. */
 export type RealtimeMessage = z.infer<typeof realtimeMessageSchema>;
+/** A message as received: tolerates the previous release's shape. */
+export type ReceivedRealtimeMessage = z.infer<typeof receivedMessageSchema>;
 export type ShipmentChangedMessage = Extract<RealtimeMessage, { kind: "shipment_changed" }>;
 export type PositionMessage = Extract<RealtimeMessage, { kind: "position" }>;
 
@@ -68,13 +87,13 @@ export function encodeRealtimeMessage(message: RealtimeMessage): string {
 }
 
 /** Parses a received payload. Null for anything that is not a valid message. */
-export function decodeRealtimeMessage(payload: string): RealtimeMessage | null {
+export function decodeRealtimeMessage(payload: string): ReceivedRealtimeMessage | null {
   let json: unknown;
   try {
     json = JSON.parse(payload);
   } catch {
     return null;
   }
-  const parsed = realtimeMessageSchema.safeParse(json);
+  const parsed = receivedMessageSchema.safeParse(json);
   return parsed.success ? parsed.data : null;
 }

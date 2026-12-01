@@ -214,7 +214,7 @@ describe("GET /api/realtime", () => {
       await stream.waitFor(shipment.id);
 
       expect(stream.about(shipment.id)).toEqual([
-        { kind: "shipment_changed", shipmentId: shipment.id, reason: "created" },
+        { kind: "shipment_changed", shipmentId: shipment.id, reason: "created", version: 1 },
       ]);
       expect(JSON.stringify(stream.events)).not.toContain(driver.ctx.userId);
       expect(JSON.stringify(stream.events)).not.toContain(orgA.admin.ctx.organizationId);

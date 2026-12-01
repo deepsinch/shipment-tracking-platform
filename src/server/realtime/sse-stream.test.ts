@@ -19,6 +19,7 @@ const changed = (overrides: Partial<RealtimeMessage> = {}) =>
     assignedDriverId: null,
     previousDriverId: null,
     reason: "status",
+    version: 2,
     ...overrides,
   }) as RealtimeMessage;
 
@@ -91,7 +92,12 @@ describe("createRealtimeStream", () => {
 
     expect(s.state.text).toBe(
       `retry: 3000\n\n` +
-        sseEvent({ kind: "shipment_changed", shipmentId: otherShipmentId, reason: "status" }),
+        sseEvent({
+          kind: "shipment_changed",
+          shipmentId: otherShipmentId,
+          reason: "status",
+          version: 2,
+        }),
     );
   });
 

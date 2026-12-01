@@ -12,6 +12,7 @@ import { recordRealtime } from "../../../tests/integration/realtime";
 import { assignDriver } from "./assign-driver";
 import { changeShipmentStatus } from "./change-shipment-status";
 import { createShipment } from "./create-shipment";
+import { deliverShipment } from "./deliver-shipment";
 import { recordLocationPing } from "./record-location-ping";
 
 /** Which services announce what on the realtime bus, and that failed writes stay silent. */
@@ -59,6 +60,7 @@ describe("realtime announcements from services", () => {
         assignedDriverId: driverA.userId,
         previousDriverId: null,
         reason: "created",
+        version: 1,
       },
     ]);
   });
@@ -93,6 +95,7 @@ describe("realtime announcements from services", () => {
         reason: "status",
         assignedDriverId: driverA.userId,
         previousDriverId: null,
+        version: 2,
       }),
     ]);
   });
@@ -115,12 +118,35 @@ describe("realtime announcements from services", () => {
         reason: "assignment",
         assignedDriverId: driverB.userId,
         previousDriverId: driverA.userId,
+        version: 2,
       }),
       expect.objectContaining({
         reason: "assignment",
         assignedDriverId: null,
         previousDriverId: driverB.userId,
+        version: 3,
       }),
+    ]);
+  });
+
+  it("announces a delivery with the version the delivery produced", async () => {
+    const shipment = await createTestShipment(orgId, dispatcher.userId, {
+      status: "out_for_delivery",
+      assignedDriverId: driverA.userId,
+      version: 5,
+    });
+
+    const result = await deliverShipment(
+      driverA,
+      { shipmentId: shipment.id, expectedVersion: 5, recipientName: "Ada Recipient" },
+      { photoStorage: null },
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result));
+
+    await realtime.flush();
+    expect(result.shipment.version).toBe(6);
+    expect(realtime.about(shipment.id)).toEqual([
+      expect.objectContaining({ kind: "shipment_changed", reason: "status", version: 6 }),
     ]);
   });
 
