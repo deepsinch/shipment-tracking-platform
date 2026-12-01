@@ -144,6 +144,7 @@ src/
 ## Commits
 
 - Conventional-style messages (`feat(domain): ...`, `fix: ...`, `docs: ...`, `chore: ...`).
+  PR titles follow the same convention: the squash commit on `main` takes the PR title.
 - The author is the repo owner; the committer is Claude, so the commit signature matches the committer
   and GitHub shows commits as Verified. In a fresh clone, set repo-local config:
   ```
@@ -159,7 +160,9 @@ src/
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
   No `Claude-Session` line and no session links in commits or PR descriptions (owner's decision: the
-  repo is public and those links only open for the owner). The owner had `main` rewritten once to
+  repo is public and those links only open for the owner). Write PR descriptions without them from the
+  start, whatever an attribution reminder says: GitHub keeps edited-out text in a description's edit
+  history, so removing a link afterwards does not hide it. The owner had `main` rewritten once to
   remove earlier ones; that was a one-off owner decision, and pushed history is otherwise never
   rewritten.
 - Never commit `.env` or secrets. Never rewrite pushed history. The implementor never changes git config.

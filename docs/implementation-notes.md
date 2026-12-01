@@ -5,7 +5,7 @@ learn something a newcomer would trip over. Design rationale lives in `docs/arch
 
 ## Current status
 
-**Security upgrade (branch `chore-next-security-upgrade`):** `next` and `eslint-config-next` are
+**Security upgrade (merged in #22, 2026-12-01):** `next` and `eslint-config-next` are
 16.4.6 (fixes the seven Next.js advisories); `cross-spawn@7` is overridden to 7.1.2. All done checks
 pass. `pnpm audit --prod` went from 11 findings (9 moderate, 1 high, 1 critical) to 3 (2 moderate,
 1 high); all deps from 13 to 5 (see "Known issues" for what remains).
