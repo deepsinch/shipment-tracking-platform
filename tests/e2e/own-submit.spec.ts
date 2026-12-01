@@ -1,6 +1,13 @@
 import { expect, test } from "./fixtures";
 
-import { addDriver, createShipment, signIn, signUp } from "./helpers";
+import {
+  addDriver,
+  controlRealtimeDelivery,
+  createShipment,
+  expectLive,
+  signIn,
+  signUp,
+} from "./helpers";
 
 import type { Page } from "@playwright/test";
 
@@ -74,4 +81,39 @@ test("submitting your own status change or reassignment never raises the update 
   await expect(phone.getByTestId("form-status")).toHaveText("Status changed to In transit.");
   await expectNoNotice(phone);
   await phone.close();
+});
+
+test("the echo of your own change, arriving long after the grace period, does not raise the notice", async ({
+  page,
+}) => {
+  const adminEmail = await signUp(page, "Late Echo Dispatcher");
+  await createShipment(page);
+  await addDriver(adminEmail, "First Driver");
+  await addDriver(adminEmail, "Second Driver");
+  // Hold the shipment_changed events back from the app: its own change is announced at once, but
+  // the page hears about it only when the test lets it.
+  const realtime = await controlRealtimeDelivery(page);
+  await page.reload();
+  await expectLive(page);
+  await watchForNotice(page);
+
+  await realtime.hold();
+  await page.getByLabel("Assigned driver").selectOption({ label: "First Driver" });
+  await page.getByRole("button", { name: "Save driver" }).click();
+  await expect(page.getByTestId("form-status")).toHaveText("Driver assigned.");
+  // The own echo is on its way but held back.
+  await expect.poll(() => realtime.heldCount()).toBe(1);
+
+  // Wait out the own-write grace period (3 s): the time window can no longer recognise the echo.
+  await page.waitForTimeout(3_500);
+  await page.getByLabel("Assigned driver").selectOption({ label: "Second Driver" });
+
+  // The echo finally arrives while the user is typing in the fresh form. The page already shows
+  // the version it announces, so it is not news: no notice, no refresh, the input is kept.
+  expect(await realtime.release()).toBe(1);
+  await expectNoNotice(page);
+  await expect(page.getByLabel("Assigned driver")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Assigned driver").locator("option:checked")).toHaveText(
+    "Second Driver",
+  );
 });
