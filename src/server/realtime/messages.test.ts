@@ -51,6 +51,17 @@ describe("realtime message codec", () => {
     expect(() => encodeRealtimeMessage({ ...changed, organizationId: "" })).toThrow();
   });
 
+  it("requires the version when publishing", () => {
+    const withoutVersion = { ...changed, version: undefined } as unknown as RealtimeMessage;
+    expect(() => encodeRealtimeMessage(withoutVersion)).toThrow();
+  });
+
+  it("accepts a change without a version when receiving (the previous release during a deploy)", () => {
+    const decoded = decodeRealtimeMessage(JSON.stringify({ ...changed, version: undefined }));
+    expect(decoded).toMatchObject({ kind: "shipment_changed", shipmentId });
+    expect(decoded).not.toHaveProperty("version");
+  });
+
   it("drops unknown fields when encoding", () => {
     const withExtra = { ...changed, recipientEmail: "secret@example.test" } as RealtimeMessage;
     expect(encodeRealtimeMessage(withExtra)).not.toContain("secret");
@@ -62,7 +73,6 @@ describe("realtime message codec", () => {
     ["an unknown kind", JSON.stringify({ ...changed, kind: "deleted" })],
     ["a missing organization", JSON.stringify({ ...changed, organizationId: undefined })],
     ["an unknown reason", JSON.stringify({ ...changed, reason: "renamed" })],
-    ["a missing version", JSON.stringify({ ...changed, version: undefined })],
     ["a version below 1", JSON.stringify({ ...changed, version: 0 })],
     ["a fractional version", JSON.stringify({ ...changed, version: 1.5 })],
     ["an invalid time", JSON.stringify({ ...position, recordedAt: "yesterday" })],

@@ -1,9 +1,9 @@
 import type { Transaction } from "@/server/db/client";
 
-import type { RealtimeMessage } from "./messages";
+import type { ReceivedRealtimeMessage, RealtimeMessage } from "./messages";
 
 /** What a subscriber receives: a message, or the instruction to re-read current state. */
-export type RealtimeSignal = RealtimeMessage | ResyncSignal;
+export type RealtimeSignal = ReceivedRealtimeMessage | ResyncSignal;
 
 /**
  * The subscription is (re)established and messages before it may have been lost. Delivered once
