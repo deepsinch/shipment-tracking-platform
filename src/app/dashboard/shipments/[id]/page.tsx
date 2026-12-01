@@ -67,7 +67,7 @@ export default async function ShipmentPage({ params }: PageProps<"/dashboard/shi
 
   return (
     <main className="flex flex-col gap-6">
-      <LiveRefresh shipmentId={shipment.id} />
+      <LiveRefresh shipmentId={shipment.id} version={shipment.version} />
       <DemoLive />
       <div className="flex flex-col gap-2">
         <Link

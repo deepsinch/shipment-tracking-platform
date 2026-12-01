@@ -45,7 +45,7 @@ export default async function DriverShipmentPage({ params }: PageProps<"/driver/
   return (
     <main className="flex flex-col gap-4">
       {/* Reassigned away from this driver, the refresh shows "not found", which is the truth. */}
-      <LiveRefresh shipmentId={shipment.id} />
+      <LiveRefresh shipmentId={shipment.id} version={shipment.version} />
       <div className="flex flex-col gap-2">
         <Link
           href="/driver"

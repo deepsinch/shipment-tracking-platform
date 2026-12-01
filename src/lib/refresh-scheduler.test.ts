@@ -214,4 +214,105 @@ describe("createRefreshScheduler", () => {
     vi.advanceTimersByTime(1_000);
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  describe("version-anchored recognition of changes already on the page", () => {
+    let rendered: number | undefined;
+
+    beforeEach(() => {
+      rendered = 3;
+      scheduler.dispose();
+      scheduler = createRefreshScheduler({
+        refresh,
+        isBlocked: () => blocked,
+        onDeferredChange: (deferred) => deferrals.push(deferred),
+        renderedVersion: () => rendered,
+        debounceMs: 300,
+      });
+    });
+
+    it("ignores a change at or below the rendered version entirely", () => {
+      blocked = true; // the user is typing in the fresh form
+      scheduler.request("change", 3);
+      scheduler.request("change", 2);
+      vi.advanceTimersByTime(10_000);
+      expect(refresh).not.toHaveBeenCalled();
+      expect(deferrals).toEqual([]);
+
+      blocked = false;
+      scheduler.release();
+      scheduler.recheck();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("treats a change above the rendered version as news: refresh, or the notice while typing", () => {
+      scheduler.request("change", 4);
+      vi.advanceTimersByTime(300);
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      blocked = true;
+      scheduler.request("change", 5);
+      vi.advanceTimersByTime(300);
+      expect(deferrals).toEqual([true]);
+    });
+
+    it("treats a change without a version as news, as before", () => {
+      blocked = true;
+      scheduler.request("change");
+      vi.advanceTimersByTime(300);
+      expect(deferrals).toEqual([true]);
+    });
+
+    it("never lets a late own echo raise the notice, however long after the grace period", () => {
+      scheduler.submitStarted();
+      rendered = 4; // the action's revalidated page arrives
+      scheduler.submitSettled();
+      vi.advanceTimersByTime(30_000); // long past the grace period
+      blocked = true; // typing in the fresh form
+      scheduler.request("change", 4); // the own echo, finally
+      vi.advanceTimersByTime(300);
+      expect(deferrals).toEqual([]);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("drops an echo queued during the own-write window once the page shows it", () => {
+      scheduler.submitStarted();
+      scheduler.request("change", 4); // echo arrives before the revalidated page: still news
+      rendered = 4;
+      scheduler.submitSettled();
+      blocked = true; // the user types within the grace period
+      vi.advanceTimersByTime(3_000);
+      expect(deferrals).toEqual([]);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("still shows the notice for another user's change that arrives after the own echo", () => {
+      scheduler.submitStarted();
+      scheduler.request("change", 4); // own echo
+      rendered = 4;
+      scheduler.submitSettled();
+      scheduler.request("change", 5); // someone else's change
+      blocked = true;
+      vi.advanceTimersByTime(3_000);
+      expect(deferrals).toEqual([true]);
+    });
+
+    it("still refreshes for a resync when every change was already shown", () => {
+      blocked = true;
+      scheduler.request("resync");
+      scheduler.request("change", 3);
+      vi.advanceTimersByTime(300);
+      expect(deferrals).toEqual([]); // quiet wait, no notice
+      blocked = false;
+      scheduler.recheck();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("applies no version rule when the page shows no single shipment", () => {
+      rendered = undefined; // a list page
+      blocked = true;
+      scheduler.request("change", 1);
+      vi.advanceTimersByTime(300);
+      expect(deferrals).toEqual([true]);
+    });
+  });
 });
