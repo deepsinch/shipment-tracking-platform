@@ -39,6 +39,7 @@ export async function recordRealtime() {
         assignedDriverId: null,
         previousDriverId: null,
         reason: "status",
+        version: 1,
       };
       await getDb().transaction((tx) => getRealtimeBus().publish(tx, sentinel));
       await eventually(

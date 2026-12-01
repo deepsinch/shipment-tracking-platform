@@ -15,6 +15,7 @@ const changed = (overrides: Partial<RealtimeMessage> = {}): RealtimeMessage =>
     assignedDriverId: "driver-1",
     previousDriverId: null,
     reason: "status",
+    version: 3,
     ...overrides,
   }) as RealtimeMessage;
 
@@ -91,12 +92,10 @@ describe("isVisibleTo", () => {
 });
 
 describe("toClientEvent", () => {
-  it("sends a shipment change without organization or user ids", () => {
-    expect(toClientEvent(changed({ previousDriverId: "driver-0" }))).toEqual({
-      kind: "shipment_changed",
-      shipmentId,
-      reason: "status",
-    });
+  it("sends a shipment change with its version, and without organization or user ids", () => {
+    const event = toClientEvent(changed({ previousDriverId: "driver-0" }));
+    expect(event).toEqual({ kind: "shipment_changed", shipmentId, reason: "status", version: 3 });
+    expect(Object.keys(event).sort()).toEqual(["kind", "reason", "shipmentId", "version"]);
   });
 
   it("sends a position without organization or user ids", () => {

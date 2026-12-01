@@ -27,7 +27,12 @@ export function isVisibleTo(viewer: AuthContext, message: RealtimeMessage): bool
 export function toClientEvent(message: RealtimeMessage): RealtimeClientEvent {
   switch (message.kind) {
     case "shipment_changed":
-      return { kind: message.kind, shipmentId: message.shipmentId, reason: message.reason };
+      return {
+        kind: message.kind,
+        shipmentId: message.shipmentId,
+        reason: message.reason,
+        version: message.version,
+      };
     case "position":
       return {
         kind: message.kind,

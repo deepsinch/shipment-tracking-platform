@@ -31,6 +31,11 @@ const shipmentChangedSchema = z.object({
    */
   previousDriverId: opaqueId.nullable(),
   reason: z.enum(SHIPMENT_CHANGE_REASONS),
+  /**
+   * The shipment's `version` after this change. A counter, so a page that rendered version N
+   * knows every change up to N is already on screen (see `isAlreadyShown`).
+   */
+  version: z.number().int().min(1),
 });
 
 const positionSchema = z.object({

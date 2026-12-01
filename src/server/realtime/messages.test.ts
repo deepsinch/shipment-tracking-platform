@@ -16,6 +16,7 @@ const changed: RealtimeMessage = {
   assignedDriverId: "driver-2",
   previousDriverId: "driver-1",
   reason: "assignment",
+  version: 4,
 };
 
 const position: RealtimeMessage = {
@@ -61,6 +62,9 @@ describe("realtime message codec", () => {
     ["an unknown kind", JSON.stringify({ ...changed, kind: "deleted" })],
     ["a missing organization", JSON.stringify({ ...changed, organizationId: undefined })],
     ["an unknown reason", JSON.stringify({ ...changed, reason: "renamed" })],
+    ["a missing version", JSON.stringify({ ...changed, version: undefined })],
+    ["a version below 1", JSON.stringify({ ...changed, version: 0 })],
+    ["a fractional version", JSON.stringify({ ...changed, version: 1.5 })],
     ["an invalid time", JSON.stringify({ ...position, recordedAt: "yesterday" })],
     ["out-of-range coordinates", JSON.stringify({ ...position, lng: 181 })],
   ])("decodes %s as null", (_, payload) => {

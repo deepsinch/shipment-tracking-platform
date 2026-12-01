@@ -10,10 +10,14 @@ import type { ShipmentChangeReason } from "@/server/realtime/messages";
  * change, so it is delivered only if that transaction commits (see `RealtimeBus.publish`).
  */
 
-/** Announces that a shipment was created, changed status or changed driver. */
+/**
+ * Announces that a shipment was created, changed status or changed driver. Pass the row as the
+ * write returned it: its `version` is the one the change produced, which pages compare with the
+ * version they rendered.
+ */
 export function announceShipmentChange(
   tx: Transaction,
-  shipment: Pick<Shipment, "id" | "organizationId" | "assignedDriverId">,
+  shipment: Pick<Shipment, "id" | "organizationId" | "assignedDriverId" | "version">,
   reason: ShipmentChangeReason,
   /** For a reassignment or unassignment: the driver who lost the shipment. */
   previousDriverId: string | null = null,
@@ -25,6 +29,7 @@ export function announceShipmentChange(
     assignedDriverId: shipment.assignedDriverId,
     previousDriverId,
     reason,
+    version: shipment.version,
   });
 }
 
